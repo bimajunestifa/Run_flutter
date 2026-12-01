@@ -91,12 +91,12 @@ class RunnerAssembly extends CustomPainter {
     for (var index = 0; index < _parts.length; index++) {
       final path = _parts[index];
       final entry = _entries[index];
-      final progress = ((motion.value - entry.delay) / (.73 - entry.delay))
+      final progress = ((motion.value - entry.delay) / (.88 - entry.delay))
           .clamp(0.0, 1.0);
       final distance = 1 - Curves.easeInOutCubic.transform(progress);
-      final opacity = Curves.easeOut.transform(
-        (progress / .28).clamp(0.0, 1.0),
-      );
+      final opacity =
+          .34 +
+          .66 * Curves.easeOut.transform((progress / .28).clamp(0.0, 1.0));
       final center = path.getBounds().center;
       final drift = entry.offset * distance;
       canvas.save();

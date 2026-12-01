@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'runner_assembly.dart';
@@ -11,38 +13,87 @@ class LaunchScreen extends StatefulWidget {
 }
 
 class _LaunchScreenState extends State<LaunchScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _animation = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2440),
+    duration: const Duration(milliseconds: 1240),
     animationBehavior: AnimationBehavior.preserve,
   );
-  bool _started = false;
+  bool _firstFrameReady = false;
+  bool _queued = false;
+  bool _reduceMotion = false;
+  bool _complete = false;
+  Timer? _staticHold;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      if (reduced) {
-        _animation.value = 1;
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-      } else {
-        try {
-          await _animation.forward().orCancel;
-        } on TickerCanceled {
-          return;
-        }
+  void initState() {
+    super.initState();
+    final binding = WidgetsBinding.instance;
+    binding.addObserver(this);
+    _animation.addStatusListener((status) {
+      if (status == AnimationStatus.completed && !_reduceMotion) _finish();
+    });
+    binding.addPostFrameCallback((_) async {
+      if (binding is WidgetsFlutterBinding) {
+        await binding.waitUntilFirstFrameRasterized;
       }
-      if (mounted) widget.onReady();
+      if (!mounted) return;
+      _firstFrameReady = true;
+      _startOnVisibleFrame();
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+  }
+
+  bool get _visible {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return lifecycle == null || lifecycle == AppLifecycleState.resumed;
+  }
+
+  void _startOnVisibleFrame() {
+    if (!_firstFrameReady || !_visible || _queued || _complete) return;
+    _queued = true;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      _queued = false;
+      if (!mounted || !_visible || _complete) return;
+      if (_reduceMotion) {
+        _animation.value = 1;
+        _staticHold ??= Timer(const Duration(milliseconds: 260), _finish);
+      } else if (_animation.isCompleted) {
+        _finish();
+      } else {
+        _animation.forward();
+      }
+    });
+    binding.ensureVisualUpdate();
+  }
+
+  void _finish() {
+    if (!mounted || !_visible || _complete) return;
+    _complete = true;
+    widget.onReady();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startOnVisibleFrame();
+    } else {
+      _animation.stop();
+      _staticHold?.cancel();
+      _staticHold = null;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _staticHold?.cancel();
     _animation.dispose();
     super.dispose();
   }

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'dashboard.dart';
+import 'launch_curtain.dart';
 import 'launch_screen.dart';
 import 'leaderboard.dart';
 import 'onboarding.dart';
@@ -216,17 +217,16 @@ class _StrideHomeState extends State<StrideHome> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 260),
-    child: _screen(context),
+  Widget build(BuildContext context) => LaunchCurtain(
+    visible: onboarded == null || !introFinished,
+    content: _screen(context),
+    curtain: LaunchScreen(
+      onReady: () => setState(() => introFinished = true),
+    ),
   );
 
   Widget _screen(BuildContext context) {
-    if (onboarded == null || !introFinished) {
-      return LaunchScreen(onReady: () => setState(() => introFinished = true));
-    }
+    if (onboarded == null) return const ColoredBox(color: paper);
     if (!onboarded!) return Onboarding(onDone: finishOnboarding);
     return Scaffold(
       body: SafeArea(

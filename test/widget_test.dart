@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_runmagig/dashboard.dart';
 import 'package:flutter_runmagig/launch_screen.dart';
+import 'package:flutter_runmagig/launch_curtain.dart';
 import 'package:flutter_runmagig/leaderboard.dart';
 import 'package:flutter_runmagig/onboarding.dart';
 import 'package:flutter_runmagig/profile_screen.dart';
@@ -23,6 +24,51 @@ import 'package:flutter_runmagig/tracker_screen.dart';
 import 'package:flutter_runmagig/training_stats.dart';
 
 void main() {
+  testWidgets(
+    'Dashboard is painted beneath the fading opening at every frame',
+    (tester) async {
+      const boundaryKey = ValueKey('launch-transition');
+      const dashboard = ColoredBox(
+        color: Color(0xfffcf9f2),
+        child: Text('Dashboard uji'),
+      );
+      const intro = ColoredBox(color: Color(0xffd5eadf));
+      Widget screen(bool visible) => MaterialApp(
+        home: RepaintBoundary(
+          key: boundaryKey,
+          child: LaunchCurtain(
+            visible: visible,
+            content: dashboard,
+            curtain: intro,
+          ),
+        ),
+      );
+      await tester.pumpWidget(screen(true));
+      expect(find.text('Dashboard uji'), findsOneWidget);
+      await tester.pumpWidget(screen(false));
+    await tester.pump();
+      await tester.pump(const Duration(milliseconds: 105));
+      final fade = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+      expect(fade.opacity, 0);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundaryKey),
+      );
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final pixel = (await image.toByteData())!;
+        expect(pixel.getUint8(0), inInclusiveRange(215, 251));
+          expect(pixel.getUint8(3), 255);
+        } finally {
+          image.dispose();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(AnimatedOpacity), findsNothing);
+      expect(find.text('Dashboard uji'), findsOneWidget);
+    },
+  );
+
   testWidgets('Profile graph changes week, metric and range', (tester) async {
     final stats = TrainingStats([
       RunSummary(DateTime(2026, 12, 1), 4000, const Duration(minutes: 25)),
@@ -196,6 +242,7 @@ void main() {
     );
     expect(ready, isFalse);
     await tester.pump();
+    await tester.pump();
     final mark = find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.painter is RunnerAssembly,
     );
@@ -213,10 +260,10 @@ void main() {
 
     expect(find.text('RUN'), findsNothing);
     expect(find.text('coTaRun'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 460));
     final assembling = (await tester.runAsync(frame))!;
     expect(ready, isFalse);
-    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump(const Duration(milliseconds: 690));
     final assembled = (await tester.runAsync(frame))!;
     expect(
       assembled.buffer.asUint8List(),
@@ -225,6 +272,37 @@ void main() {
     for (final (x, y) in [(5, 124), (130, 5), (130, 240), (254, 124)]) {
       expect(assembled.getUint8((y * 260 + x) * 4 + 3), 0);
     }
+    expect(ready, isFalse);
+    await tester.pumpAndSettle();
+    expect(ready, isTrue);
+  });
+
+  testWidgets('Opening waits while the app is covered and animates on resume', (
+    tester,
+  ) async {
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    addTearDown(
+      () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    var ready = false;
+    await tester.pumpWidget(
+      MaterialApp(home: LaunchScreen(onReady: () => ready = true)),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(ready, isFalse);
+    final graphic = tester.widget<CustomPaint>(
+      find.byWidgetPredicate(
+        (widget) => widget is CustomPaint && widget.painter is RunnerAssembly,
+      ),
+    );
+    final motion = (graphic.painter! as RunnerAssembly).motion;
+    expect(motion.value, 0);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(motion.value, greaterThan(0));
     expect(ready, isFalse);
     await tester.pumpAndSettle();
     expect(ready, isTrue);

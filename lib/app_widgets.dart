@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
@@ -97,22 +98,28 @@ class Brand extends StatelessWidget {
   const Brand({super.key});
 
   @override
-  Widget build(BuildContext context) => const Row(
+  Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       DecoratedBox(
-        decoration: BoxDecoration(
-          color: ink,
+        decoration: const BoxDecoration(
+          color: Color(0xffe7efeb),
           borderRadius: BorderRadius.all(Radius.circular(11)),
         ),
         child: SizedBox(
           width: 39,
           height: 39,
-          child: Icon(Icons.bolt_rounded, color: lime),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: SvgPicture.asset(
+              'assets/illustrations/cotarun_mark.svg',
+              excludeFromSemantics: true,
+            ),
+          ),
         ),
       ),
-      SizedBox(width: 10),
-      Text(
+      const SizedBox(width: 10),
+      const Text(
         'coTaRun',
         style: TextStyle(
           fontSize: 21,

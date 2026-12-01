@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_runmagig/dashboard.dart';
@@ -195,20 +196,22 @@ void main() {
     );
     expect(ready, isFalse);
     await tester.pump();
-    final tagline = find
-        .ancestor(
-          of: find.text('Mulai langkahmu.'),
-          matching: find.byType(Opacity),
-        )
-        .first;
-    expect(tester.widget<Opacity>(tagline).opacity, 0);
-    final start = tester.getCenter(find.text('coTaRun'));
+    final mark = find.byType(SvgPicture);
+    final clip = find.ancestor(of: mark, matching: find.byType(ClipRect)).first;
+    double visibleHeight() => tester
+        .widget<ClipRect>(clip)
+        .clipper!
+        .getClip(tester.getSize(mark))
+        .height;
+    expect(find.text('RUN'), findsNothing);
+    expect(find.text('coTaRun'), findsNothing);
+    expect(visibleHeight(), 0);
     await tester.pump(const Duration(milliseconds: 900));
-    final moved = tester.getCenter(find.text('coTaRun'));
-    expect(moved.dx, greaterThan(start.dx));
+    expect(visibleHeight(), greaterThan(0));
+    expect(visibleHeight(), lessThan(tester.getSize(mark).height));
     expect(ready, isFalse);
-    await tester.pump(const Duration(milliseconds: 1200));
-    expect(tester.widget<Opacity>(tagline).opacity, 1);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(visibleHeight(), tester.getSize(mark).height);
     expect(ready, isFalse);
     await tester.pumpAndSettle();
     expect(ready, isTrue);

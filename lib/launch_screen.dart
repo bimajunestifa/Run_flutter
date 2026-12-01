@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'launch_course.dart';
@@ -14,7 +15,7 @@ class _LaunchScreenState extends State<LaunchScreen>
     with SingleTickerProviderStateMixin {
   late final _animation = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2700),
+    duration: const Duration(milliseconds: 2160),
     animationBehavior: AnimationBehavior.preserve,
   );
   bool _started = false;
@@ -49,65 +50,54 @@ class _LaunchScreenState extends State<LaunchScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xff142e24),
+    backgroundColor: const Color(0xfff1f6f4),
     body: DecoratedBox(
       decoration: const BoxDecoration(
         gradient: RadialGradient(
-          center: Alignment(-.25, -.43),
-          radius: 1.15,
-          colors: [Color(0xff274d3b), Color(0xff122a21), Color(0xff0e201a)],
-          stops: [0, .69, 1],
+          center: Alignment(0, -.08),
+          radius: .95,
+          colors: [Color(0xfffdfefc), Color(0xfff1f6f4), Color(0xffe3eeed)],
+          stops: [0, .59, 1],
         ),
       ),
-      child: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(23),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 260,
+              height: 248,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  ExcludeSemantics(
-                    child: SizedBox(
-                      width: 320,
-                      height: 248,
-                      child: RepaintBoundary(
-                        child: CustomPaint(painter: LaunchCourse(_animation)),
-                      ),
-                    ),
+                  RepaintBoundary(
+                    child: CustomPaint(painter: LaunchCourse(_animation)),
                   ),
-                  const SizedBox(height: 10),
-                  _Reveal(
-                    motion: _animation,
-                    start: .14,
-                    end: .62,
-                    offset: const Offset(-22, 15),
-                    child: const Text(
-                      'coTaRun',
-                      style: TextStyle(
-                        color: Color(0xffeeffcd),
-                        fontSize: 67,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -3.5,
-                        height: 1.02,
+                  Center(
+                    child: AnimatedBuilder(
+                      animation: _animation,
+                      child: SvgPicture.asset(
+                        'assets/illustrations/cotarun_mark.svg',
+                        width: 153,
+                        height: 148,
+                        semanticsLabel: 'Logo coTaRun',
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 11),
-                  _Reveal(
-                    motion: _animation,
-                    start: .42,
-                    end: .76,
-                    offset: const Offset(0, 14),
-                    child: const Text(
-                      'Mulai langkahmu.',
-                      style: TextStyle(
-                        color: Color(0xffd2e3d5),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: .35,
-                      ),
+                      builder: (context, mark) {
+                        final progress = Curves.easeOutCubic.transform(
+                          ((_animation.value - .27) / .43).clamp(0.0, 1.0),
+                        );
+                        return Transform.translate(
+                          offset: Offset(
+                            -11 * (1 - progress),
+                            9 * (1 - progress),
+                          ),
+                          child: ClipRect(
+                            clipper: _MarkReveal(progress),
+                            child: mark,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -120,32 +110,14 @@ class _LaunchScreenState extends State<LaunchScreen>
   );
 }
 
-class _Reveal extends StatelessWidget {
-  const _Reveal({
-    required this.motion,
-    required this.start,
-    required this.end,
-    required this.offset,
-    required this.child,
-  });
-  final Animation<double> motion;
-  final double start;
-  final double end;
-  final Offset offset;
-  final Widget child;
+class _MarkReveal extends CustomClipper<Rect> {
+  const _MarkReveal(this.progress);
+  final double progress;
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: motion,
-    child: child,
-    builder: (context, child) {
-      final t = Curves.easeOutCubic.transform(
-        ((motion.value - start) / (end - start)).clamp(0, 1),
-      );
-      return Opacity(
-        opacity: t,
-        child: Transform.translate(offset: offset * (1 - t), child: child),
-      );
-    },
-  );
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, size.height * (1 - progress), size.width, size.height);
+
+  @override
+  bool shouldReclip(covariant _MarkReveal old) => progress != old.progress;
 }

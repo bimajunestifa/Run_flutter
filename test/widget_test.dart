@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_runmagig/dashboard.dart';
@@ -13,6 +12,7 @@ import 'package:flutter_runmagig/onboarding.dart';
 import 'package:flutter_runmagig/profile_screen.dart';
 import 'package:flutter_runmagig/profile_trend.dart';
 import 'package:flutter_runmagig/runner_profile.dart';
+import 'package:flutter_runmagig/runner_assembly.dart';
 import 'package:flutter_runmagig/run_details.dart';
 import 'package:flutter_runmagig/run_map.dart';
 import 'package:flutter_runmagig/share_artwork.dart';
@@ -187,7 +187,7 @@ void main() {
     expect(openedProfile, isTrue);
   });
 
-  testWidgets('Launch animation finishes and opens the next screen', (
+  testWidgets('Opening assembles the symbol and holds a clean final frame', (
     tester,
   ) async {
     var ready = false;
@@ -196,22 +196,35 @@ void main() {
     );
     expect(ready, isFalse);
     await tester.pump();
-    final mark = find.byType(SvgPicture);
-    final clip = find.ancestor(of: mark, matching: find.byType(ClipRect)).first;
-    double visibleHeight() => tester
-        .widget<ClipRect>(clip)
-        .clipper!
-        .getClip(tester.getSize(mark))
-        .height;
+    final mark = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is RunnerAssembly,
+    );
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.ancestor(of: mark, matching: find.byType(RepaintBoundary)).first,
+    );
+    Future<ByteData> frame() async {
+      final image = await boundary.toImage();
+      try {
+        return (await image.toByteData())!;
+      } finally {
+        image.dispose();
+      }
+    }
+
     expect(find.text('RUN'), findsNothing);
     expect(find.text('coTaRun'), findsNothing);
-    expect(visibleHeight(), 0);
     await tester.pump(const Duration(milliseconds: 900));
-    expect(visibleHeight(), greaterThan(0));
-    expect(visibleHeight(), lessThan(tester.getSize(mark).height));
+    final assembling = (await tester.runAsync(frame))!;
     expect(ready, isFalse);
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(visibleHeight(), tester.getSize(mark).height);
+    await tester.pump(const Duration(milliseconds: 1100));
+    final assembled = (await tester.runAsync(frame))!;
+    expect(
+      assembled.buffer.asUint8List(),
+      isNot(equals(assembling.buffer.asUint8List())),
+    );
+    for (final (x, y) in [(5, 124), (130, 5), (130, 240), (254, 124)]) {
+      expect(assembled.getUint8((y * 260 + x) * 4 + 3), 0);
+    }
     expect(ready, isFalse);
     await tester.pumpAndSettle();
     expect(ready, isTrue);

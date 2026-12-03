@@ -10,6 +10,7 @@ import 'launch_curtain.dart';
 import 'launch_screen.dart';
 import 'leaderboard.dart';
 import 'onboarding.dart';
+import 'profile_avatar.dart';
 import 'profile_screen.dart';
 import 'run_details.dart';
 import 'run_draft_store.dart';
@@ -269,24 +270,32 @@ class _StrideHomeState extends State<StrideHome> with WidgetsBindingObserver {
         indicatorColor: lime,
         selectedIndex: tab,
         onDestinationSelected: (value) => setState(() => tab = value),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Beranda',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.directions_run),
             label: 'Lari',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.leaderboard_outlined),
             selectedIcon: Icon(Icons.leaderboard),
             label: 'Peringkat',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
+            icon: ProfileAvatar(
+              photo: profile.photo,
+              size: 26,
+              fallback: const Icon(Icons.person_outline_rounded),
+            ),
+            selectedIcon: ProfileAvatar(
+              photo: profile.photo,
+              size: 26,
+              fallback: const Icon(Icons.person_rounded),
+            ),
             label: 'Profil',
           ),
         ],

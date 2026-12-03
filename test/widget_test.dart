@@ -12,6 +12,8 @@ import 'package:flutter_runmagig/launch_curtain.dart';
 import 'package:flutter_runmagig/leaderboard.dart';
 import 'package:flutter_runmagig/onboarding.dart';
 import 'package:flutter_runmagig/profile_screen.dart';
+import 'package:flutter_runmagig/profile_avatar.dart';
+import 'package:flutter_runmagig/profile_photo_crop.dart';
 import 'package:flutter_runmagig/profile_trend.dart';
 import 'package:flutter_runmagig/runner_profile.dart';
 import 'package:flutter_runmagig/runner_assembly.dart';
@@ -25,10 +27,122 @@ import 'package:flutter_runmagig/tracker_screen.dart';
 import 'package:flutter_runmagig/training_stats.dart';
 
 void main() {
+  testWidgets('Photo crop saves the adjusted framing and shows it on Beranda', (
+    tester,
+  ) async {
+    final photo = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)
+        ..drawRect(
+          const Rect.fromLTWH(0, 0, 120, 60),
+          Paint()..color = Colors.blue,
+        );
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 60, 60),
+        Paint()..color = Colors.red,
+      );
+      final picture = recorder.endRecording();
+      try {
+        return await picture.toImage(120, 60);
+      } finally {
+        picture.dispose();
+      }
+    });
+    addTearDown(photo!.dispose);
+
+    Uint8List? cropped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              cropped = await Navigator.of(context).push<Uint8List>(
+                MaterialPageRoute(
+                  builder: (_) => ProfilePhotoCrop(image: photo),
+                ),
+              );
+            },
+            child: const Text('Atur'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Atur'));
+    await tester.pumpAndSettle();
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+    await tester.pumpAndSettle();
+    final preview = find.descendant(
+      of: find.byType(ProfilePhotoCrop),
+      matching: find.byType(ClipOval),
+    );
+    await tester.timedDrag(
+      preview,
+      const Offset(140, 0),
+      const Duration(milliseconds: 400),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Gunakan foto'));
+    for (var attempt = 0; attempt < 40 && cropped == null; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    expect(cropped, isNotNull);
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(cropped!);
+      final image = (await codec.getNextFrame()).image;
+      try {
+        expect(image.width, 384);
+        expect(image.height, 384);
+        final pixels = (await image.toByteData())!;
+        final center = (192 * 384 + 192) * 4;
+        expect(
+          pixels.getUint8(center),
+          greaterThan(pixels.getUint8(center + 2)),
+        );
+      } finally {
+        image.dispose();
+        codec.dispose();
+      }
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Dashboard(
+            runs: const [],
+            profile: RunnerProfile(photo: cropped),
+            onRun: () {},
+            onProfile: () {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<ProfileAvatar>(find.byType(ProfileAvatar)).photo,
+      cropped,
+    );
+  });
+
+  test(
+    'Profile photo survives serialization and legacy profiles still load',
+    () {
+      final photo = Uint8List.fromList([1, 2, 3]);
+      final profile = RunnerProfile(name: 'Dara', weeklyKm: 18, photo: photo);
+      final restored = RunnerProfile.fromJson(profile.toJson());
+      expect(restored.photo, orderedEquals(photo));
+      expect(restored.name, 'Dara');
+      expect(restored.weeklyKm, 18);
+      expect(RunnerProfile.fromJson({'name': 'Dara'}).photo, isNull);
+      expect(RunnerProfile.fromJson({'photo': 'invalid!'}).photo, isNull);
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
-  final messenger = TestDefaultBinaryMessengerBinding.instance
-      .defaultBinaryMessenger;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   setUp(() {
     messenger.setMockMethodCallHandler(pathProvider, (call) async {
       return call.method == 'getApplicationCacheDirectory'
@@ -193,6 +307,11 @@ void main() {
     expect(find.text('Peta jalan'), findsOneWidget);
     expect(find.text('03:57'), findsOneWidget);
     expect(find.text('0,63 km terakhir'), findsOneWidget);
+    await tester.tap(find.text('Transparan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Split kilometer'), findsNothing);
+    expect(find.text('2,63 km'), findsOneWidget);
+    expect(find.text('coTaRun'), findsOneWidget);
     await tester.tap(find.text('Kartu'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Samarkan ujung rute'));
@@ -539,7 +658,8 @@ void main() {
 }
 
 bool _hasOrangeRoute(ByteData rgba, int width) {
-  for (var y = 120; y < 940; y += 4) {
+  final height = rgba.lengthInBytes ~/ (width * 4);
+  for (var y = 0; y < height; y += 4) {
     for (var x = 120; x < 960; x += 4) {
       final i = (y * width + x) * 4;
       if (rgba.getUint8(i) > 235 &&

@@ -11,6 +11,7 @@ class RouteArt extends CustomPainter {
     required this.gridColor,
     this.progress = 1,
     this.stroke = 4,
+    this.highlight = true,
   });
 
   final RunRoute route;
@@ -18,6 +19,7 @@ class RouteArt extends CustomPainter {
   final Color gridColor;
   final double progress;
   final double stroke;
+  final bool highlight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -73,24 +75,30 @@ class RouteArt extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
-    canvas.drawPath(
-      trace,
-      paint
-        ..color = color.withValues(alpha: .19)
-        ..strokeWidth = stroke + 7,
-    );
+    if (highlight) {
+      canvas.drawPath(
+        trace,
+        paint
+          ..color = color.withValues(alpha: .19)
+          ..strokeWidth = stroke + 7,
+      );
+    }
     canvas.drawPath(
       trace,
       paint
         ..color = color
         ..strokeWidth = stroke,
     );
-    canvas.drawCircle(tip, stroke + 2, Paint()..color = color);
-    canvas.drawCircle(
-      tip,
-      stroke * .55,
-      Paint()..color = const Color(0xfffbf9ea),
-    );
+    if (highlight) {
+      canvas.drawCircle(tip, stroke + 2, Paint()..color = color);
+      canvas.drawCircle(
+        tip,
+        stroke * .55,
+        Paint()..color = const Color(0xfffbf9ea),
+      );
+    } else if (metrics.isEmpty) {
+      canvas.drawCircle(tip, stroke / 2, Paint()..color = color);
+    }
   }
 
   @override
@@ -99,5 +107,6 @@ class RouteArt extends CustomPainter {
       old.progress != progress ||
       old.color != color ||
       old.gridColor != gridColor ||
-      old.stroke != stroke;
+      old.stroke != stroke ||
+      old.highlight != highlight;
 }

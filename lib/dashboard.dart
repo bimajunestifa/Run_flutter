@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 import 'app_widgets.dart';
+import 'profile_avatar.dart';
 import 'route_art.dart';
 import 'run_details.dart';
 import 'runner_profile.dart';
@@ -37,7 +38,11 @@ class Dashboard extends StatelessWidget {
           IconButton.filledTonal(
             onPressed: onProfile,
             tooltip: 'Buka profil',
-            icon: const Icon(Icons.person_outline_rounded),
+            icon: ProfileAvatar(
+              photo: profile.photo,
+              size: 32,
+              fallback: const Icon(Icons.person_outline_rounded),
+            ),
           ),
         ],
       ),

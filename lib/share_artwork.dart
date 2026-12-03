@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'app_theme.dart';
 import 'route_art.dart';
 import 'run_map.dart';
 import 'story_card.dart';
@@ -59,20 +60,15 @@ class ShareArtwork extends StatelessWidget {
                 colors: [
                   Colors.transparent,
                   Colors.transparent,
-                  Color(0xd915241b),
+                  Color(0xc4102019),
                 ],
-                stops: [0, .40, 1],
+                stops: [0, .37, 1],
               ),
             ),
           ),
           Align(
-            alignment: const Alignment(0, .88),
-            child: _Sticker(
-              run: run,
-              replay: replay,
-              route: visibleRoute,
-              photo: true,
-            ),
+            alignment: const Alignment(0, .72),
+            child: _Sticker(run: run, replay: replay, route: visibleRoute),
           ),
         ],
       );
@@ -88,12 +84,10 @@ class _Sticker extends StatelessWidget {
     required this.run,
     required this.replay,
     required this.route,
-    this.photo = false,
   });
   final RunSummary run;
   final Animation<double> replay;
   final RunRoute route;
-  final bool photo;
 
   @override
   Widget build(BuildContext context) {
@@ -110,14 +104,28 @@ class _Sticker extends StatelessWidget {
           shadows: shadows,
         ),
         child: SizedBox(
-          width: 310,
+          width: 256,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _Stat('Jarak', '${km(run.meters)} km', size: 41),
+              const SizedBox(height: 19),
+              Row(
+                children: [
+                  Expanded(
+                    child: _Stat(
+                      'Pace rata-rata',
+                      pace(run.meters, run.duration),
+                    ),
+                  ),
+                  Expanded(child: _Stat('Durasi', clock(run.duration))),
+                ],
+              ),
+              const SizedBox(height: 19),
               if (route.isNotEmpty)
                 SizedBox(
-                  width: 286,
-                  height: photo ? 180 : 216,
+                  width: 232,
+                  height: 120,
                   child: AnimatedBuilder(
                     animation: replay,
                     builder: (_, _) => CustomPaint(
@@ -126,43 +134,33 @@ class _Sticker extends StatelessWidget {
                         color: const Color(0xffff783d),
                         gridColor: Colors.transparent,
                         progress: Curves.easeOutCubic.transform(replay.value),
-                        stroke: 6,
+                        stroke: 3.5,
+                        highlight: false,
                       ),
                     ),
                   ),
                 ),
-              const SizedBox(height: 9),
-              Text(
-                '${km(run.meters)} km',
-                style: const TextStyle(
-                  fontSize: 47,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -2,
-                  height: 1,
-                ),
-              ),
-              const SizedBox(height: 9),
-              Row(
+              const SizedBox(height: 11),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(child: _Stat('Durasi', clock(run.duration))),
-                  const SizedBox(
-                    height: 29,
-                    child: VerticalDivider(color: Color(0x99ffffff), width: 1),
+                  Icon(
+                    Icons.bolt_rounded,
+                    size: 29,
+                    color: lime,
+                    shadows: shadows,
                   ),
-                  Expanded(
-                    child: _Stat('Pace', pace(run.meters, run.duration)),
+                  SizedBox(width: 4),
+                  Text(
+                    'coTaRun',
+                    style: TextStyle(
+                      fontSize: 29,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1,
+                      height: 1,
+                    ),
                   ),
                 ],
-              ),
-              RunSplitsSummary(run: run, color: Colors.white),
-              const SizedBox(height: 15),
-              const Text(
-                'coTaRun',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.4,
-                ),
               ),
             ],
           ),
@@ -173,19 +171,32 @@ class _Sticker extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value);
+  const _Stat(this.label, this.value, {this.size = 21});
   final String label;
   final String value;
+  final double size;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Text(label, style: const TextStyle(fontSize: 12)),
-      const SizedBox(height: 3),
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          letterSpacing: .45,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 4),
       Text(
         value,
         maxLines: 1,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: FontWeight.w800,
+          height: 1,
+          letterSpacing: -.5,
+        ),
       ),
     ],
   );

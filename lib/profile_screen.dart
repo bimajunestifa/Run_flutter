@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'app_theme.dart';
 import 'app_widgets.dart';
+import 'profile_avatar.dart';
 import 'profile_form.dart';
 import 'profile_trend.dart';
 import 'run_details.dart';
@@ -89,15 +90,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 27,
-                    foregroundColor: ink,
-                    backgroundColor: lime,
-                    child: Text(
-                      name.characters.first.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
+                  ProfileAvatar(
+                    photo: widget.profile.photo,
+                    size: 54,
+                    fallback: CircleAvatar(
+                      radius: 27,
+                      foregroundColor: ink,
+                      backgroundColor: lime,
+                      child: Text(
+                        name.characters.first.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
                   ),

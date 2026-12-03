@@ -1,6 +1,6 @@
 <?php
 
-$filename = 'coTaRun-1.0.9-android-arm64.apk';
+$filename = 'coTaRun-1.0.12-android-arm64.apk';
 $path = __DIR__ . DIRECTORY_SEPARATOR . $filename;
 $file = @fopen($path, 'rb');
 

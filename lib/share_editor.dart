@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
+import 'run_map.dart';
 import 'share_artwork.dart';
 import 'share_export.dart';
 import 'tracker.dart';
@@ -21,29 +22,23 @@ class _ShareEditorState extends State<ShareEditor>
     with SingleTickerProviderStateMixin {
   final _canvas = GlobalKey();
   final _shareButton = GlobalKey();
+  final _mapTiles = StoryMapTiles();
   late final _replay = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1150),
     value: 1,
   );
-  ShareStyle _style = ShareStyle.sticker;
+  late ShareStyle _style =
+      _fullRoute.isEmpty ? ShareStyle.sticker : ShareStyle.street;
   Uint8List? _photo;
   bool _picking = false;
   bool _sharing = false;
   bool _saving = false;
-  late final RunRoute _shortRoute = widget.run.route.isEmpty
-      ? GpsTrack.restored(widget.run).route
-            .where(
-              (segment) =>
-                  segment.skip(1).any((point) => point != segment.first),
-            )
-            .toList()
-      : const [];
-  bool _showShortRoute = true;
+  late final RunRoute _fullRoute = GpsTrack.restored(widget.run).route;
+  bool _showFullRoute = true;
 
-  RunRoute get _visibleRoute => _showShortRoute && _shortRoute.isNotEmpty
-      ? _shortRoute
-      : widget.run.route;
+  RunRoute get _visibleRoute =>
+      _showFullRoute && _fullRoute.isNotEmpty ? _fullRoute : widget.run.route;
 
   bool get _busy => _picking || _sharing || _saving;
 
@@ -62,25 +57,29 @@ class _ShareEditorState extends State<ShareEditor>
   }
 
   void _play() {
-    if (_visibleRoute.isEmpty || MediaQuery.disableAnimationsOf(context)) {
+    if (_style == ShareStyle.street ||
+        _visibleRoute.isEmpty ||
+        MediaQuery.disableAnimationsOf(context)) {
       _replay.value = 1;
       return;
     }
     _replay.forward(from: 0);
   }
 
-  void _toggleShortRoute() {
+  void _toggleFullRoute() {
     if (_busy) return;
-    setState(() => _showShortRoute = !_showShortRoute);
+    setState(() => _showFullRoute = !_showFullRoute);
     _play();
   }
 
   void _select(ShareStyle style) {
     if (_busy) return;
+    if (_style == style) return;
     if (style == ShareStyle.photo && _photo == null) {
       _choosePhoto();
       return;
     }
+    _mapTiles.reset();
     setState(() => _style = style);
     _play();
   }
@@ -131,6 +130,12 @@ class _ShareEditorState extends State<ShareEditor>
       _replay.value = 1;
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
+      if (_style == ShareStyle.street && !_mapTiles.ready) {
+        _message(
+          'Peta jalan belum lengkap. Tunggu peta termuat atau pilih gaya Kartu.',
+        );
+        return;
+      }
       final boundary =
           _canvas.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final png = await renderStoryPng(boundary);
@@ -174,8 +179,11 @@ class _ShareEditorState extends State<ShareEditor>
 
   @override
   Widget build(BuildContext context) {
+    final street = _style == ShareStyle.street;
     final canReplay =
-        _visibleRoute.isNotEmpty && !MediaQuery.disableAnimationsOf(context);
+        !street &&
+        _visibleRoute.isNotEmpty &&
+        !MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Pratinjau berbagi')),
       body: SafeArea(
@@ -193,6 +201,8 @@ class _ShareEditorState extends State<ShareEditor>
                       (ShareStyle.sticker, 'Transparan'),
                       (ShareStyle.photo, 'Foto'),
                       (ShareStyle.card, 'Kartu'),
+                      if (_fullRoute.isNotEmpty)
+                        (ShareStyle.street, 'Peta jalan'),
                     ])
                       ChoiceChip(
                         label: Text(label),
@@ -227,6 +237,7 @@ class _ShareEditorState extends State<ShareEditor>
                                 replay: _replay,
                                 style: _style,
                                 photo: _photo,
+                                mapTiles: _mapTiles,
                               ),
                             ),
                           ),
@@ -256,17 +267,23 @@ class _ShareEditorState extends State<ShareEditor>
                     ],
                   ),
                 ),
-              if (_shortRoute.isNotEmpty) ...[
-                if (_showShortRoute)
-                  const Text(
-                    'Jalur pendek menampilkan titik awal dan akhir.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: muted),
-                  ),
+              if (street)
+                const Text(
+                  'Peta jalan menampilkan lokasi awal dan akhir aktivitas.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted),
+                )
+              else if (_fullRoute.isNotEmpty) ...[
                 TextButton(
-                  onPressed: _busy ? null : _toggleShortRoute,
+                  onPressed: _busy ? null : _toggleFullRoute,
                   child: Text(
-                    _showShortRoute ? 'Sembunyikan jalur' : 'Tampilkan jalur',
+                    widget.run.route.isEmpty
+                        ? (_showFullRoute
+                              ? 'Sembunyikan jalur'
+                              : 'Tampilkan jalur')
+                        : (_showFullRoute
+                              ? 'Samarkan ujung rute'
+                              : 'Tampilkan rute lengkap'),
                   ),
                 ),
               ] else if (_visibleRoute.isEmpty)
@@ -277,7 +294,7 @@ class _ShareEditorState extends State<ShareEditor>
               const SizedBox(height: 6),
               Text(
                 _style == ShareStyle.sticker
-                    ? 'Galeri bisa menampilkan area transparan dengan warna hitam. Gunakan PNG ini sebagai stiker di atas foto, atau pilih Foto untuk menyimpan gambar gabungan.'
+                    ? 'Galeri bisa menampilkan area transparan dengan warna hitam. Pilih Kartu untuk latar solid atau Foto untuk memakai foto sendiri.'
                     : 'Periksa tampilan dan statistik sebelum menyimpan atau membagikan.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: muted, height: 1.4),

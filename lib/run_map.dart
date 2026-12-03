@@ -8,6 +8,22 @@ import 'app_theme.dart';
 import 'route_art.dart';
 import 'run_metrics.dart';
 
+/// Tracks the tiles painted by the fixed street map in a share preview.
+class StoryMapTiles {
+  final _tiles = <TileCoordinates, TileImage>{};
+
+  bool get ready =>
+      _tiles.isNotEmpty &&
+      _tiles.values.every((tile) => tile.readyToDisplay && !tile.loadError);
+
+  Widget track(BuildContext context, Widget child, TileImage tile) {
+    _tiles[tile.coordinates] = tile;
+    return child;
+  }
+
+  void reset() => _tiles.clear();
+}
+
 class RunMapPreview extends StatefulWidget {
   const RunMapPreview({
     super.key,
@@ -79,16 +95,20 @@ class RunMapCanvas extends StatelessWidget {
     required this.relative,
     required this.showStreet,
     required this.live,
+    this.storyTiles,
   });
 
   final MapRoute route;
   final RunRoute relative;
   final bool showStreet;
   final bool live;
+  final StoryMapTiles? storyTiles;
 
   @override
   Widget build(BuildContext context) {
-    if (showStreet) return _StreetMap(route: route, live: live);
+    if (showStreet) {
+      return _StreetMap(route: route, live: live, storyTiles: storyTiles);
+    }
     return ColoredBox(
       color: const Color(0xffe8edd9),
       child: CustomPaint(
@@ -117,9 +137,10 @@ class RunMapCanvas extends StatelessWidget {
 }
 
 class _StreetMap extends StatefulWidget {
-  const _StreetMap({required this.route, required this.live});
+  const _StreetMap({required this.route, required this.live, this.storyTiles});
   final MapRoute route;
   final bool live;
+  final StoryMapTiles? storyTiles;
 
   @override
   State<_StreetMap> createState() => _StreetMapState();
@@ -208,6 +229,11 @@ class _StreetMapState extends State<_StreetMap> {
                 : null,
             minZoom: 3,
             maxZoom: 19,
+            interactionOptions: InteractionOptions(
+              flags: widget.storyTiles == null
+                  ? InteractiveFlag.all
+                  : InteractiveFlag.none,
+            ),
             backgroundColor: const Color(0xffe8edd9),
             onMapReady: () => _ready = true,
             onPositionChanged: (_, gesture) {
@@ -222,6 +248,10 @@ class _StreetMapState extends State<_StreetMap> {
                 defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               ),
               tileProvider: _provider,
+              tileBuilder: widget.storyTiles?.track,
+              tileDisplay: widget.storyTiles == null
+                  ? const TileDisplay.fadeIn()
+                  : const TileDisplay.instantaneous(),
               userAgentPackageName: 'com.example.flutter_runmagig',
               panBuffer: 0,
               maxNativeZoom: 19,
@@ -312,6 +342,7 @@ class _StreetMapState extends State<_StreetMap> {
                       onPressed: () => setState(() {
                         _tileFailed = false;
                         _tileRevision++;
+                        widget.storyTiles?.reset();
                         _provider = _newProvider();
                       }),
                       child: const Text('Coba lagi'),

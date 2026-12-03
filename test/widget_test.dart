@@ -1,3 +1,4 @@
+import 'dart:io' show Directory;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -24,6 +25,19 @@ import 'package:flutter_runmagig/tracker_screen.dart';
 import 'package:flutter_runmagig/training_stats.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+  final messenger = TestDefaultBinaryMessengerBinding.instance
+      .defaultBinaryMessenger;
+  setUp(() {
+    messenger.setMockMethodCallHandler(pathProvider, (call) async {
+      return call.method == 'getApplicationCacheDirectory'
+          ? Directory.systemTemp.path
+          : null;
+    });
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(pathProvider, null));
+
   testWidgets(
     'Dashboard is painted beneath the fading opening at every frame',
     (tester) async {
@@ -107,6 +121,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ShareEditor(run: run)));
     ShareArtwork artwork() => tester.widget(find.byType(ShareArtwork));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Transparan'));
+    await tester.pumpAndSettle();
     expect(find.text('0,01 km'), findsOneWidget);
     expect(artwork().route!.single, hasLength(2));
     final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -138,6 +154,51 @@ void main() {
     await tester.tap(find.text('Tampilkan jalur'));
     await tester.pumpAndSettle();
     expect(artwork().route!.single, hasLength(2));
+  });
+
+  testWidgets('Share preview uses the complete GPS route and recorded splits', (
+    tester,
+  ) async {
+    final run = RunSummary(
+      DateTime(2026, 12, 1),
+      2630,
+      const Duration(minutes: 12, seconds: 56),
+      route: [
+        [(x: 0, y: 0), (x: 40, y: -18)],
+      ],
+      mapRoute: [
+        [
+          (lat: -6.17, lng: 106.82),
+          (lat: -6.171, lng: 106.821),
+          (lat: -6.172, lng: 106.82),
+        ],
+        [(lat: -6.173, lng: 106.82), (lat: -6.174, lng: 106.821)],
+      ],
+      kmTimes: [Duration(seconds: 237), Duration(seconds: 572)],
+    );
+    await tester.pumpWidget(MaterialApp(home: ShareEditor(run: run)));
+    await tester.pumpAndSettle();
+    RunRoute? displayedRoute() =>
+        tester.widget<ShareArtwork>(find.byType(ShareArtwork)).route;
+
+    expect(
+      tester.widget<ShareArtwork>(find.byType(ShareArtwork)).style,
+      ShareStyle.street,
+    );
+    final map = tester.widget<RunMapCanvas>(find.byType(RunMapCanvas));
+    expect(map.showStreet, isTrue);
+    expect(map.route, run.mapRoute);
+    expect(map.storyTiles!.ready, isFalse);
+    expect(displayedRoute(), GpsTrack.restored(run).route);
+    expect(find.text('Peta jalan'), findsOneWidget);
+    expect(find.text('03:57'), findsOneWidget);
+    expect(find.text('0,63 km terakhir'), findsOneWidget);
+    await tester.tap(find.text('Kartu'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Samarkan ujung rute'));
+    await tester.tap(find.text('Samarkan ujung rute'));
+    await tester.pumpAndSettle();
+    expect(displayedRoute(), run.route);
   });
 
   testWidgets('Run map fills the screen between fixed recording controls', (

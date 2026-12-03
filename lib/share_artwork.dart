@@ -3,10 +3,11 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'route_art.dart';
+import 'run_map.dart';
 import 'story_card.dart';
 import 'tracker.dart';
 
-enum ShareStyle { sticker, photo, card }
+enum ShareStyle { sticker, photo, card, street }
 
 class ShareArtwork extends StatelessWidget {
   const ShareArtwork({
@@ -16,6 +17,7 @@ class ShareArtwork extends StatelessWidget {
     required this.style,
     this.photo,
     this.route,
+    this.mapTiles,
   });
 
   final RunSummary run;
@@ -23,12 +25,26 @@ class ShareArtwork extends StatelessWidget {
   final ShareStyle style;
   final Uint8List? photo;
   final RunRoute? route;
+  final StoryMapTiles? mapTiles;
 
   @override
   Widget build(BuildContext context) {
     final visibleRoute = route ?? run.route;
-    if (style == ShareStyle.card) {
-      return StoryCard(run: run, replay: replay, route: visibleRoute);
+    if (style == ShareStyle.card || style == ShareStyle.street) {
+      return StoryCard(
+        run: run,
+        replay: replay,
+        route: visibleRoute,
+        streetMap: style == ShareStyle.street
+            ? RunMapCanvas(
+                route: run.mapRoute,
+                relative: visibleRoute,
+                showStreet: true,
+                live: false,
+                storyTiles: mapTiles,
+              )
+            : null,
+      );
     }
     if (style == ShareStyle.photo && photo != null) {
       return Stack(
@@ -101,7 +117,7 @@ class _Sticker extends StatelessWidget {
               if (route.isNotEmpty)
                 SizedBox(
                   width: 286,
-                  height: photo ? 267 : 216,
+                  height: photo ? 180 : 216,
                   child: AnimatedBuilder(
                     animation: replay,
                     builder: (_, _) => CustomPaint(
@@ -138,6 +154,7 @@ class _Sticker extends StatelessWidget {
                   ),
                 ],
               ),
+              RunSplitsSummary(run: run, color: Colors.white),
               const SizedBox(height: 15),
               const Text(
                 'coTaRun',

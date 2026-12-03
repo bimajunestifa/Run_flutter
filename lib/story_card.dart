@@ -14,10 +14,12 @@ class StoryCard extends StatelessWidget {
     required this.run,
     required this.replay,
     this.route,
+    this.streetMap,
   });
   final RunSummary run;
   final Animation<double> replay;
   final RunRoute? route;
+  final Widget? streetMap;
 
   @override
   Widget build(BuildContext context) {
@@ -71,32 +73,34 @@ class StoryCard extends StatelessWidget {
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(17),
-                    child: ColoredBox(
-                      color: const Color(0xff1b3b2f),
-                      child: AnimatedBuilder(
-                        animation: replay,
-                        builder: (context, _) => CustomPaint(
-                          painter: RouteArt(
-                            route: visibleRoute,
-                            color: _orange,
-                            gridColor: const Color(0xff2e4b3d),
-                            progress: Curves.easeInOutCubic.transform(
-                              replay.value,
+                    child:
+                        streetMap ??
+                        ColoredBox(
+                          color: const Color(0xff1b3b2f),
+                          child: AnimatedBuilder(
+                            animation: replay,
+                            builder: (context, _) => CustomPaint(
+                              painter: RouteArt(
+                                route: visibleRoute,
+                                color: _orange,
+                                gridColor: const Color(0xff2e4b3d),
+                                progress: Curves.easeInOutCubic.transform(
+                                  replay.value,
+                                ),
+                                stroke: 5,
+                              ),
+                              child: visibleRoute.isEmpty
+                                  ? const Center(
+                                      child: Icon(
+                                        Icons.directions_run_rounded,
+                                        size: 94,
+                                        color: _green,
+                                      ),
+                                    )
+                                  : const SizedBox.expand(),
                             ),
-                            stroke: 5,
                           ),
-                          child: visibleRoute.isEmpty
-                              ? const Center(
-                                  child: Icon(
-                                    Icons.directions_run_rounded,
-                                    size: 94,
-                                    color: _green,
-                                  ),
-                                )
-                              : const SizedBox.expand(),
                         ),
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -129,9 +133,57 @@ class StoryCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                RunSplitsSummary(run: run, color: _cream),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class RunSplitsSummary extends StatelessWidget {
+  const RunSplitsSummary({super.key, required this.run, required this.color});
+
+  final RunSummary run;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    const maxRows = 4;
+    final splits = run.splits;
+    if (splits.isEmpty) return const SizedBox.shrink();
+    final total = splits.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DefaultTextStyle(
+        style: DefaultTextStyle.of(context).style
+            .copyWith(fontSize: 12, color: color, fontWeight: FontWeight.w700),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Split kilometer'),
+            const SizedBox(height: 4),
+            for (final (index, split) in splits.take(maxRows).indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        split.meters == 1000
+                            ? 'Km ${index + 1}'
+                            : '${km(split.meters)} km terakhir',
+                      ),
+                    ),
+                    Expanded(child: Text(clock(split.duration))),
+                    Text(pace(split.meters, split.duration)),
+                  ],
+                ),
+              ),
+            if (total > maxRows) Text('+${total - maxRows} split lainnya'),
+          ],
         ),
       ),
     );
